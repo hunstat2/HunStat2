@@ -1,0 +1,47 @@
+--- a/AD5941_25/AD5941_25.ino
++++ b/AD5941_25/AD5941_25.ino
+@@ -1624,7 +1624,7 @@
+ {
+     Log(1, __LINE__, "ProcessToken:%s", token);
+ 
+-    char command;
++    char command = token[0];
+     float float1;
+     float float2;
+     uint32_t hex1;
+@@ -1651,9 +1651,22 @@
+         success = true;
+     }
+     // parameterize CV measurement
+-    else if ((sscanf(token, "D %f,%f,%f,%f,%i", &V_start, &V_stop, &Estep, &ScanRate, &CycleNumber) == 5))
++    else if (command == 'D')
+     {
+-        success = true;
++        float start, stop, step, rate;
++        int cycles;
++        if (sscanf(token, "D %f,%f,%f,%f,%i", &start, &stop, &step, &rate, &cycles) == 5 &&
++            isfinite(start) && isfinite(stop) && isfinite(step) && isfinite(rate) &&
++            start != stop && step > 0 && step <= fabsf(stop - start) && rate > 0 &&
++            cycles > 0 && cycles <= UINT16_MAX)
++        {
++            V_start = start;
++            V_stop = stop;
++            Estep = step;
++            ScanRate = rate;
++            CycleNumber = static_cast<uint16_t>(cycles);
++            success = true;
++        }
+     }
+     // read memory commands (can also be used to get values of memory mapped IO ports of RP2040)
+     else if (sscanf(token, "ri80x%lX", &hex1) == 1)
+--- a/AD5941_25/rampTest.cpp
++++ b/AD5941_25/rampTest.cpp
+@@ -1435,6 +1435,8 @@
+ 
+             //disable AFE (important for LSV: this prevents that WE stays at RampPeakVolt1 at the end)
+             AD5940_ShutDownS();
++            // The AFE is hibernating. Another SPI read would wake it and can restart IRQ handling.
++            break;
+         }
+ 
+         IntFlag = AD5940_INTCGetFlag(AFEINTC_0);
